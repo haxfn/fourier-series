@@ -9,25 +9,24 @@
 #include "raymath.h"
 
 #include "../include/constants.h"
+#include "../include/lines.h"
+#include "../include/view.h"
 
+#include "math.h"
 #include "stdbool.h"
-#include "stdio.h"
 #include "stdlib.h"
 
 struct Cycloid createCycloid(int numCycles, Vector2 center) {
-  printf("allocating cycloid...\n");
-
   struct Cycloid newCycloid;
 
   newCycloid.numCycles = numCycles;
   newCycloid.center = center;
+  newCycloid.time = 0;
 
-  newCycloid.radius = (double *)calloc(MAX_CYCLOIDS, sizeof(double));
-  newCycloid.thetas = (double *)calloc(MAX_CYCLOIDS, sizeof(double));
-  newCycloid.omegas = (int *)calloc(MAX_CYCLOIDS, sizeof(int));
-  newCycloid.outerPoints = (Vector2 *)calloc(MAX_CYCLOIDS, sizeof(Vector2));
-
-  newCycloid.TIME_PERIOD = NORMAL_TIME_PERIOD;
+  newCycloid.radius = calloc(MAX_CYCLOIDS, sizeof(double));
+  newCycloid.startThetas = calloc(MAX_CYCLOIDS, sizeof(double));
+  newCycloid.omegas = calloc(MAX_CYCLOIDS, sizeof(int));
+  newCycloid.outerPoints = calloc(MAX_CYCLOIDS, sizeof(Vector2));
 
   for (int k = 0; k < MAX_CYCLOIDS; k++) {
     // if index is odd then number should be +ve
@@ -36,19 +35,16 @@ struct Cycloid createCycloid(int numCycles, Vector2 center) {
     int value = (k + 1) / 2;
     newCycloid.omegas[k] = sign * value;
   }
-  printf("...allocated cycloid\n");
 
   return newCycloid;
 }
 
 bool freeCycloid(struct Cycloid *cycloid) {
-  printf("deallocating cycloid...\n");
-
   free(cycloid->radius);
   cycloid->radius = NULL;
 
-  free(cycloid->thetas);
-  cycloid->thetas = NULL;
+  free(cycloid->startThetas);
+  cycloid->startThetas = NULL;
 
   free(cycloid->omegas);
   cycloid->omegas = NULL;
@@ -56,64 +52,40 @@ bool freeCycloid(struct Cycloid *cycloid) {
   free(cycloid->outerPoints);
   cycloid->outerPoints = NULL;
 
-  printf("...deallocated cycloid\n");
-
   return true;
 }
 
-void drawCycloid(struct Cycloid *cycloid) {
-  Vector2 center = cycloid->center;
-  DrawCircleV(center, (float)(5.0 / (0 + 1.0)), PEN_COLOR);
+void updateCycloid(struct Cycloid *cycloid, double deltaTime) {
+  // every circle turns a whole number of times, so nothing jumps when the time
+  // goes back to 0
+  cycloid->time += deltaTime;
+  cycloid->time -= floor(cycloid->time);
 
-  Vector2 prevCenter, nextCenter;
-  prevCenter = center;
+  double x = cycloid->center.x, y = cycloid->center.y;
   for (int i = 0; i < cycloid->numCycles; i++) {
-    nextCenter = cycloid->outerPoints[i];
-
-    // draw the center points
-    DrawCircleV(prevCenter, (float)(5.0 / (i + 1.0)), PEN_COLOR);
-    // draw the circumferences
-    DrawCircleLinesV(prevCenter, (float)cycloid->radius[i],
-                     CIRCUMFERENCE_COLOR);
-    // draw the lines connecting the centers
-    DrawLineV(prevCenter, nextCenter, PEN_COLOR);
-
-    prevCenter = nextCenter;
+    double theta =
+        cycloid->startThetas[i] + 2 * PI * cycloid->omegas[i] * cycloid->time;
+    x += cycloid->radius[i] * cos(theta);
+    y += cycloid->radius[i] * sin(theta);
+    cycloid->outerPoints[i] = (Vector2){(float)x, (float)y};
   }
 }
 
-void updateCycloid(struct Cycloid *cycloid) {
-  // update the thetas using the omegas
-  Vector2 previousCenter, nextCenter;
-  previousCenter = cycloid->center;
-  for (int i = 0; i < cycloid->numCycles; i++) {
-    // cycloid.thetas[i] += cycloid.omegas[i];
-    float delta_time = GetFrameTime();
-    cycloid->thetas[i] += delta_time * ((float)cycloid->omegas[i]) *
-                          (2 * PI / cycloid->TIME_PERIOD);
-
-    double theta = cycloid->thetas[i];
-    double radius = cycloid->radius[i];
-
-    // calculate next center
-    Vector2 ray;
-    ray.x = (float)(cos(theta));
-    ray.y = (float)(sin(theta));
-
-    ray = Vector2Scale(ray, (float)radius);
-    nextCenter = Vector2Add(previousCenter, ray);
-    cycloid->outerPoints[i] = nextCenter;
-
-    previousCenter = nextCenter;
+void drawCycloid(const struct Cycloid *cycloid, Camera2D camera, float width,
+                 Color circleColor, Color armColor) {
+  // the first circle does not turn (omega is 0), it only moves the center of
+  // the drawing, so start from where it ends
+  for (int i = 1; i < cycloid->numCycles; i++) {
+    float radius = (float)cycloid->radius[i] * camera.zoom;
+    if (radius < width)
+      continue;
+    drawCircleLine(toScreen(cycloid->outerPoints[i - 1], camera),
+                   radius, width, circleColor);
   }
-}
 
-// int main() {
-//     int N = 100;
-//     struct Cycloid myCycloid;
-//
-//     myCycloid = createCycloid(N);
-//     freeCycloid(&myCycloid);
-//
-//     return 0;
-// }
+  // draw the lines connecting the centers
+  beginLine(false, 1.5f * width, armColor);
+  for (int i = 0; i < cycloid->numCycles; i++)
+    addLinePoint(toScreen(cycloid->outerPoints[i], camera));
+  endLine();
+}

@@ -7,29 +7,32 @@
 #ifndef FOURIER_SERIES_CYCLOID_H
 #define FOURIER_SERIES_CYCLOID_H
 
+#include "constants.h"
 #include "raylib.h"
 
-// need to add ability to add cycloids
 struct Cycloid {
-  int numCycles;
+  int numCycles; // how many of the MAX_CYCLOIDS circles are in use
   Vector2 center;
 
+  // circle `i` starts at angle startThetas[i] and turns omegas[i] times while
+  // the time goes from 0 to 1
   double *radius;
-
-  double *thetas;
+  double *startThetas;
   int *omegas;
 
-  Vector2 *outerPoints; // do I really need this here?
+  double time; // from 0 to 1, then again from 0
 
-  float TIME_PERIOD; // breaking change: removed speed variable
+  Vector2 *outerPoints; // where each circle ends, and the next one is centered
 };
 
 struct Cycloid createCycloid(int numCycles, Vector2 center);
 
 bool freeCycloid(struct Cycloid *cycloid);
 
-void drawCycloid(struct Cycloid *cycloid);
+// moves the time ahead, and all the circles with it
+void updateCycloid(struct Cycloid *cycloid, double deltaTime);
 
-void updateCycloid(struct Cycloid *cycloid);
+void drawCycloid(const struct Cycloid *cycloid, Camera2D camera, float width,
+                 Color circleColor, Color armColor);
 
 #endif // FOURIER_SERIES_CYCLOID_H

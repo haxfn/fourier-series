@@ -2,93 +2,74 @@
 // author: vishalpaudel
 // 2024-04-06
 // Note: For sampling a given `Sketch` (an array of `Vector2` vertices) as a
-// continuous function
+// continuous function, and finding its fourier coefficients
 
 #include "../include/fourier.h"
 
 #include "raymath.h"
-#include "stdio.h"
 
-#include "complex.h"
 #include "math.h"
+#include "stdlib.h"
 
-// const double TIME_PERIOD = 1;
-const double DELTA_TIME = 0.0001;
-const int MAX_TIME_POINTS = (int)(1 / DELTA_TIME);
-double w_0 = 2 * PI; // / TIME_PERIOD;
+#define TIME_POINTS 10000
 
-bool updateFourier(struct Cycloid *cycloid, struct Sketch *sketch) {
-  for (int i = 0; i < cycloid->numCycles; i++) {
-    int k = cycloid->omegas[i];
-    Vector2 a_k = calculate_a(sketch, k);
-    double radius = sqrt((double)(a_k.x * a_k.x + a_k.y * a_k.y));
-    double theta = atan((double)(a_k.y / a_k.x));
-    if (a_k.x < 0)
-      theta = PI + theta; // atan() range of [-pi/2, pi/2], but for Quadrant 2
-                          // or Quadrant 3
-    cycloid->radius[i] = radius;
-    cycloid->thetas[i] = theta;
+// a_k = integral of x(t) * e^(-j * k * 2 * pi * t) dt, for t from 0 to 1
+//
+// The sketch is sampled once, and all the terms share the samples. Every angle
+// needed is a multiple of (2 * pi / TIME_POINTS), so sin and cos are looked up.
+bool updateFourier(struct Cycloid *cycloid, const struct Sketch *sketch) {
+  if (sketch->index < 0)
+    return false;
+
+  Vector2 *samples = malloc(TIME_POINTS * sizeof(Vector2));
+  double *cosines = malloc(TIME_POINTS * sizeof(double));
+  double *sines = malloc(TIME_POINTS * sizeof(double));
+
+  for (int m = 0; m < TIME_POINTS; m++) {
+    samples[m] = sampleSketch(sketch, (double)m / TIME_POINTS);
+    cosines[m] = cos(2 * PI * m / TIME_POINTS);
+    sines[m] = sin(2 * PI * m / TIME_POINTS);
   }
+
+  for (int i = 0; i < MAX_CYCLOIDS; i++) {
+    // the angle goes backwards by k steps for each sample
+    int step = (TIME_POINTS - cycloid->omegas[i] % TIME_POINTS) % TIME_POINTS;
+    int angle = 0;
+
+    double real = 0, imaginary = 0;
+    for (int m = 0; m < TIME_POINTS; m++) {
+      real += samples[m].x * cosines[angle] - samples[m].y * sines[angle];
+      imaginary += samples[m].x * sines[angle] + samples[m].y * cosines[angle];
+
+      angle += step;
+      if (angle >= TIME_POINTS)
+        angle -= TIME_POINTS;
+    }
+    real /= TIME_POINTS;
+    imaginary /= TIME_POINTS;
+
+    cycloid->radius[i] = sqrt(real * real + imaginary * imaginary);
+    cycloid->startThetas[i] = atan2(imaginary, real);
+  }
+
+  free(samples);
+  free(cosines);
+  free(sines);
   return true;
 }
 
-// numerical integration
-Vector2 calculate_a(struct Sketch *sketch, int k) {
-  Vector2 ak = {0, 0};
-  double t = 0;
-  for (int m = 0; m < MAX_TIME_POINTS; m++) {
-    Vector2 sample = sampleSketch(sketch, t);
-    float complex x_t = sample.x + sample.y * I;
-    double exponent = -1 * (k * w_0) * t;
-    Vector2 e_to_the_j_exponent = {(float)cos(exponent), (float)sin(exponent)};
-    float complex complex_exponent =
-        e_to_the_j_exponent.x + e_to_the_j_exponent.y * I;
-    float complex multiplied = x_t * complex_exponent * DELTA_TIME;
-    Vector2 element =
-        (Vector2){(float)creal(multiplied), (float)cimag(multiplied)};
-    ak = Vector2Add(element, ak);
-    t += DELTA_TIME;
-  }
-  // ak = Vector2Scale(ak, (float) (1 / TIME_PERIOD));
-  return ak;
-}
-
-Vector2 sampleSketch(struct Sketch *sketch, double t) {
+Vector2 sampleSketch(const struct Sketch *sketch, double t) {
   // takes the index of the sketch to be a predictor of the time index
   // assumption, sampling of mouse location in the code will be in line with
   // uniform time
-  if (t < 0)
-    printf("t less than 0 received %f\n", t);
-  if (t > 1)
-    printf("t greater than 0 received %f\n", t);
+  int count = sketch->index + 1;
+  double real_index = t * count;
+  int floor_index = (int)floor(real_index);
+  double fraction = real_index - floor_index;
 
-  double real_index = t * (sketch->index + 1);
-  int floor_index = floor(real_index);
-  int ceil_index = ceil(real_index);
+  // the sketch is a loop, after the last vertex comes the first
+  Vector2 floor_point = sketch->vertices[floor_index % count];
+  Vector2 ceil_point = sketch->vertices[(floor_index + 1) % count];
 
-  // printf("calculated floor and ceil %d %d\n", floor_index, ceil_index);
-  if (ceil_index == 0)
-    return sketch->vertices[0];
-  else if (floor_index == ceil_index)
-    return sketch->vertices[floor_index];
-  else { // doing linear interpolation between ceil and floor indexes
-    double ceil_difference = (ceil_index - real_index);
-    double floor_difference = (real_index - floor_index);
-
-    if (ceil_index == sketch->index + 1)
-      ceil_index = 0;
-    Vector2 floor_point = sketch->vertices[floor_index];
-    Vector2 ceil_point = sketch->vertices[ceil_index];
-
-    Vector2 scaled_floor_point =
-        Vector2Scale(floor_point, (float)ceil_difference);
-    Vector2 scaled_ceil_point =
-        Vector2Scale(ceil_point, (float)floor_difference);
-
-    Vector2 linear_interpolated_point;
-    linear_interpolated_point =
-        Vector2Add(scaled_floor_point, scaled_ceil_point);
-
-    return linear_interpolated_point;
-  }
+  return Vector2Lerp(floor_point, ceil_point, (float)fraction);
 }

@@ -2,20 +2,18 @@
 // author: vishalpaudel
 // 2024-04-06
 // Note: For sampling a given `Sketch` (an array of `Vector2` vertices) as a
-// continuous function
+// continuous function, and finding its fourier coefficients
 
 #ifndef FOURIER_SERIES_FOURIER_H
 #define FOURIER_SERIES_FOURIER_H
 
-#include "raylib.h"
+#include "cycloid.h"
+#include "sketch.h"
 
-#include "../include/cycloid.h"
-#include "../include/sketch.h"
+// analysis: finds the radius and starting angle of every cycloid
+bool updateFourier(struct Cycloid *cycloid, const struct Sketch *sketch);
 
-Vector2 sampleSketch(struct Sketch *sketch, double t);
-
-Vector2 calculate_a(struct Sketch *sketch, int k);
-
-bool updateFourier(struct Cycloid *cycloid, struct Sketch *sketch);
+// the sketch as a function of time, t goes from 0 to 1
+Vector2 sampleSketch(const struct Sketch *sketch, double t);
 
 #endif // FOURIER_SERIES_FOURIER_H

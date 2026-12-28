@@ -71,7 +71,7 @@ int main(void)
             double radius;
             Vector2 nextCenter;
 
-            theta = myCycloid.thetas[i];
+            theta = myCycloid.startThetas[i];
             radius = myCycloid.radius[i];
 
             Vector2 ray;
@@ -138,7 +138,7 @@ int main(void)
         // update the thetas using the omegas
         for( int i = 0; i < numCycles; i++ ) {
             // cycloid.thetas[i] += cycloid.omegas[i];
-            myCycloid.thetas[i] += (0.005 * (myCycloid.omegas[i]));
+            myCycloid.startThetas[i] += (0.005 * (myCycloid.omegas[i]));
         }
     }
 

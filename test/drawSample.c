@@ -42,7 +42,8 @@ int main() {
         DrawText(TextFormat("t: %f", t), (int) (0.1 * SCREEN_WIDTH), (int) (0.2 * SCREEN_HEIGHT), 20, LIGHTGRAY);
         DrawText(TextFormat("sampled-point: {%f, %f}", sample.x, sample.y), (int) (0.1 * SCREEN_WIDTH), (int) (0.3 * SCREEN_HEIGHT), 20, LIGHTGRAY);
 
-        drawSketch(&mySketch, PEN_COLOR);
+        DrawLineStrip(mySketch.vertices, mySketch.index + 1, PEN_COLOR);
+        if (IsKeyPressed(KEY_E)) clearSketch(&mySketch);
 
         DrawCircle((int) sample.x, (int) sample.y, 30, PEN_COLOR);
         EndDrawing();
