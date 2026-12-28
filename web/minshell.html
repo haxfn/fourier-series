@@ -343,7 +343,7 @@
       // in a frame on another page, the link has to open outside of the frame
       if (window.parent !== window) {
         get('about').href = location.href;
-        get('about').textContent = 'Open in new tab';
+        get('about').textContent = 'New tab';
         get('about').target = '_blank';
       }
 
