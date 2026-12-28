@@ -1,86 +1,377 @@
-<!-- Web Template https://github.com/raysan5/raylib/blob/99cb82a82ce9973d45e61ad24ad9899e6f1d0d38/src/minshell.html -->
 <!doctype html>
-<html lang="EN-us">
+<html lang="en">
   <head>
     <meta charset="utf-8">
-    <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
-
     <title>Fourier Series</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="description" content="Draw anything, and watch rotating circles draw it back. An interactive Fourier series.">
 
-    <meta name="title" content="Fourier Series">
-    <meta name="description" content="Fourier Series Interactive Demo - Approximation of Drawings">
-    <meta name="keywords" content="fourier, series, interactive, demo, approximation, drawings, github, web, transform, joseph, fourier, raylib, programming, examples, html5, C, C++, library, learn, games, videogames">
-    <meta name="viewport" content="width=device-width">
-
-    <!-- Open Graph metatags for sharing -->
-    <meta property="og:type" content="website" />
+    <!-- for sharing -->
+    <meta property="og:type" content="website">
     <meta property="og:title" content="Fourier Series">
-    <meta property="og:image:type" content="image/png">
-    <meta property="og:image" content="https://repository-images.githubusercontent.com/781550314/c8288a93-22bf-426d-ad8d-423322c8d227">
-    <meta property="og:image:alt" content="Fourier Series Approximation Demo: Zoomed-In Snapshot" />
-    <meta property="og:site_name" content="Fourier Series">
-    <meta property="og:url" content="https://gyanantaran.github.io/fourier-series">
-    <meta property="og:description" content="Fourier Series Interactive Demo - Approximation of Drawings">
-
-    <!-- Twitter metatags for sharing -->
+    <meta property="og:description" content="Draw anything, and watch rotating circles draw it back.">
+    <meta property="og:url" content="https://haxfn.pages.dev/fourier-series/">
+    <meta property="og:image" content="https://haxfn.pages.dev/fourier-series/preview.png">
+    <meta property="og:image:alt" content="Glowing orange trails tracing a curve, drawn by a chain of circles">
     <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:site" content="@gyanantaran">
-    <meta name="twitter:title" content="Fourier Series">
-    <meta name="twitter:image" content="https://repository-images.githubusercontent.com/781550314/c8288a93-22bf-426d-ad8d-423322c8d227">
-    <meta name="twitter:image:alt" content="Fourier Series Approximation Demo: Zoomed-In Snapshot">
-    <meta name="twitter:url" content="https://gyanantaran.github.io/fourier-series">
-    <meta name="twitter:description" content="Fourier Series Interactive Demo - Approximation of Drawings">
-
-    <!-- Favicon -->
-    <link rel="shortcut icon" href="https://haxfn.github.io/favicon_lncumn.ico">
+    <meta name="twitter:site" content="@0haxfn">
+    <link rel="canonical" href="https://haxfn.pages.dev/fourier-series/">
+    <link rel="shortcut icon" href="https://haxfn.pages.dev/favicon_lncumn.ico">
 
     <style>
-        body { margin: 0px; overflow: hidden; background-color: black; }
-        canvas.emscripten { border: 0px none; background-color: black; }
+      :root {
+        color-scheme: dark;
+        --page: #07080b;
+        --ink: #e8ebf1;
+        --soft: #9aa2b1;
+        --panel: rgba(18, 20, 26, 0.88);
+        --edge: rgba(255, 255, 255, 0.14);
+        --hover: rgba(255, 255, 255, 0.09);
+        --accent: #ff8a2b;
+        --on-accent: #1a0d02;
+      }
+      :root[data-theme="light"] {
+        color-scheme: light;
+        --page: #ffffff;
+        --ink: #1d212a;
+        --soft: #5b6270;
+        --panel: rgba(255, 255, 255, 0.92);
+        --edge: rgba(20, 26, 40, 0.18);
+        --hover: rgba(20, 26, 40, 0.07);
+        --accent: #c94f00;
+        --on-accent: #ffffff;
+      }
+
+      * { box-sizing: border-box; }
+      html, body { height: 100%; margin: 0; overflow: hidden; background: var(--page); }
+      body { color: var(--ink); font: 14px/1.4 Iosevka, ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+
+      /* the canvas has more pixels than its size on fine screens */
+      #canvas {
+        display: block; position: fixed; inset: 0;
+        width: 100% !important; height: 100% !important;
+        cursor: crosshair; touch-action: none; outline: none;
+      }
+
+      button, select, input { font: inherit; color: inherit; }
+      button, select {
+        min-height: 36px; padding: 0 12px; cursor: pointer;
+        background: var(--panel); border: 1px solid var(--edge); border-radius: 8px;
+      }
+      button:hover, select:hover { background-image: linear-gradient(var(--hover), var(--hover)); }
+      button[aria-pressed="true"], button[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
+      :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+      .bar { position: fixed; top: 12px; right: 12px; display: flex; gap: 8px; z-index: 2; }
+      .about { position: fixed; top: 12px; left: 14px; z-index: 1; line-height: 36px; color: var(--soft); text-underline-offset: 3px; }
+      .about:hover { color: var(--ink); }
+
+      #hint {
+        position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%);
+        max-width: calc(100% - 28px); margin: 0; text-align: center;
+        color: var(--soft); pointer-events: none; transition: opacity 0.6s;
+      }
+      #hint.gone { opacity: 0; }
+
+      #menu {
+        position: fixed; top: 60px; right: 12px; z-index: 2;
+        width: 300px; max-height: calc(100% - 72px); overflow-y: auto; overscroll-behavior: contain;
+        padding: 14px 16px 16px; background: var(--panel);
+        border: 1px solid var(--edge); border-radius: 12px; backdrop-filter: blur(8px);
+      }
+      #menu[hidden] { display: none; }
+      .row { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 12px; margin-bottom: 12px; }
+      .row output { color: var(--accent); font-variant-numeric: tabular-nums; }
+      .row input[type="range"] { grid-column: 1 / -1; width: 100%; height: 22px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+      .row select { background: transparent; max-width: 170px; }
+      .row select option { background: var(--page); color: var(--ink); }
+
+      fieldset { margin: 0 0 12px; padding: 0; border: 0; min-width: 0; }
+      fieldset.choice { display: grid; grid-template-columns: 1fr auto; align-items: center; }
+      fieldset.choice legend { float: left; padding: 0; }
+      .options { display: flex; border: 1px solid var(--edge); border-radius: 8px; overflow: hidden; }
+      .options label { position: relative; cursor: pointer; }
+      .options input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+      .options span { display: block; padding: 6px 10px; }
+      .options label:hover span { background: var(--hover); }
+      .options input:checked + span { background: var(--accent); color: var(--on-accent); }
+      .options input:focus-visible + span { outline: 2px solid var(--ink); outline-offset: -3px; }
+
+      .check { display: flex; align-items: center; gap: 10px; min-height: 30px; cursor: pointer; }
+      .check input { width: 17px; height: 17px; margin: 0; accent-color: var(--accent); }
+      .end { display: flex; gap: 8px; margin-top: 12px; }
+      .end button { flex: 1 1 auto; background: transparent; }
+
+      /* on a phone the menu sits at the bottom, with the drawing still in view */
+      @media (max-width: 560px) {
+        #menu { top: auto; left: 8px; right: 8px; bottom: 8px; width: auto; max-height: 52%; }
+        .options span { padding: 8px 10px; }
+      }
+      /* no space for all of the buttons */
+      @media (max-width: 480px) { #fullscreen { display: none; } }
+      @media (prefers-reduced-motion: reduce) { #hint { transition: none; } }
     </style>
-    <script type='text/javascript' src="https://cdn.jsdelivr.net/gh/eligrey/FileSaver.js/dist/FileSaver.min.js"> </script>
-    <script type='text/javascript'>
-        function saveFileFromMEMFSToDisk(memoryFSname, localFSname)     // This can be called by C/C++ code
-        {
-            var isSafari = false; // Not supported, navigator.userAgent access is being restricted
-            //var isSafari = /^((?!chrome|android).)*safari/i.test(navigator.userAgent);
-            var data = FS.readFile(memoryFSname);
-            var blob;
+  </head>
+  <body>
+    <canvas id="canvas" role="img" aria-label="Rotating circles, joined end to end, drawing a picture" oncontextmenu="event.preventDefault()"></canvas>
 
-            if (isSafari) blob = new Blob([data.buffer], { type: "application/octet-stream" });
-            else blob = new Blob([data.buffer], { type: "application/octet-binary" });
+    <a class="about" id="about" href="https://haxfn.pages.dev/projects/fourier-series/">Fourier Series</a>
 
-            // NOTE: SaveAsDialog is a browser setting. For example, in Google Chrome,
-            // in Settings/Advanced/Downloads section you have a setting:
-            // 'Ask where to save each file before downloading' - which you can set true/false.
-            // If you enable this setting it would always ask you and bring the SaveAsDialog
-            saveAs(blob, localFSname);
+    <div class="bar">
+      <button type="button" id="zoom" aria-pressed="false">Zoom</button>
+      <button type="button" id="fullscreen" aria-pressed="false">Full screen</button>
+      <button type="button" id="menu-button" aria-expanded="false" aria-controls="menu">Menu</button>
+    </div>
+
+    <form id="menu" aria-label="Settings" hidden>
+      <div class="row">
+        <label for="cycloids">Cycloids</label><output for="cycloids"></output>
+        <input type="range" id="cycloids" min="1" max="500" step="1">
+      </div>
+      <div class="row">
+        <label for="trails">Trails, from the last</label><output for="trails"></output>
+        <input type="range" id="trails" min="1" max="15" step="1">
+      </div>
+      <fieldset class="choice">
+        <legend>Tracing</legend>
+        <div class="options">
+          <label><input type="radio" name="tracing" value="live"><span>Live</span></label>
+          <label><input type="radio" name="tracing" value="instant"><span>Instant</span></label>
+        </div>
+      </fieldset>
+      <div class="row">
+        <label for="drawing">Drawing</label>
+        <!-- same order as DRAWING_NAMES in main.c -->
+        <select id="drawing">
+          <option value="0">Peano curve</option>
+          <option value="1">Infinity</option>
+          <option value="2">Music</option>
+          <option value="3">Fourier</option>
+          <option value="4">Plaksha</option>
+          <option value="5">Twitter</option>
+          <option value="-1" hidden>Your own</option>
+          <option value="-2" hidden>None</option>
+        </select>
+      </div>
+      <fieldset class="choice">
+        <legend>Theme</legend>
+        <div class="options">
+          <label><input type="radio" name="theme" value="auto"><span>Auto</span></label>
+          <label><input type="radio" name="theme" value="dark"><span>Dark</span></label>
+          <label><input type="radio" name="theme" value="light"><span>Light</span></label>
+        </div>
+      </fieldset>
+      <div class="row">
+        <label for="glow">Glow</label><output for="glow"></output>
+        <input type="range" id="glow" min="0" max="2" step="0.05">
+      </div>
+      <div class="row">
+        <label for="speed">Speed</label><output for="speed"></output>
+        <input type="range" id="speed" min="0" max="5" step="0.1">
+      </div>
+      <label class="check"><input type="checkbox" id="showCycloids">Show cycloids</label>
+      <label class="check"><input type="checkbox" id="showDrawing">Show original drawing</label>
+      <div class="end">
+        <button type="button" id="erase">Erase</button>
+        <button type="button" id="reset">Reset to defaults</button>
+      </div>
+    </form>
+
+    <p id="hint" role="status">Loading…</p>
+
+    <script>
+      const DEFAULTS = {
+        cycloids: 50, trails: 15, tracing: 'live', drawing: 0, theme: 'auto',
+        glow: 1, speed: 1, showCycloids: true, showDrawing: true,
+      };
+      const STORE = 'fourier-series:settings';
+      const HINT = 'Draw anything here, or open the menu';
+      const get = (id) => document.getElementById(id);
+      const canvas = get('canvas'), menu = get('menu'), hint = get('hint');
+
+      let settings = { ...DEFAULTS };
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORE)) || {};
+        for (const key in DEFAULTS)
+          if (typeof saved[key] === typeof DEFAULTS[key]) settings[key] = saved[key];
+      } catch { /* nothing saved, or not allowed to look */ }
+      const save = () => {
+        try { localStorage.setItem(STORE, JSON.stringify(settings)); } catch { /* same */ }
+      };
+
+      let ready = false, zoomed = false, onCanvas = settings.drawing;
+
+      // ---- theme: follows the page around this one, then the site, then the device
+      const deviceLight = matchMedia('(prefers-color-scheme: light)');
+      function outerBody() {
+        try { return window.parent !== window ? window.parent.document.body : null; }
+        catch { return null; } // a page from somewhere else
+      }
+      function isLight() {
+        if (settings.theme !== 'auto') return settings.theme === 'light';
+        const outer = outerBody();
+        if (outer?.classList.contains('quarto-dark')) return false;
+        if (outer?.classList.contains('quarto-light')) return true;
+        try {
+          const site = localStorage.getItem('quarto-color-scheme');
+          if (site) return site !== 'alternate';
+        } catch { /* not allowed to look */ }
+        return deviceLight.matches;
+      }
+      function applyTheme() {
+        document.documentElement.dataset.theme = isLight() ? 'light' : 'dark';
+        if (ready) Module._setLight(isLight());
+      }
+      deviceLight.addEventListener('change', applyTheme);
+      if (outerBody())
+        new MutationObserver(applyTheme).observe(outerBody(), { attributes: true, attributeFilter: ['class'] });
+
+      // ---- settings to the page, and to the C code
+      function show() {
+        for (const id of ['cycloids', 'trails', 'glow', 'speed']) {
+          get(id).value = settings[id];
+          document.querySelector(`output[for="${id}"]`).value =
+            id === 'glow' ? Math.round(settings.glow * 100) + '%'
+            : id === 'speed' ? (settings.speed ? settings.speed.toFixed(1) + '×' : 'paused')
+            : settings[id];
         }
+        for (const name of ['tracing', 'theme'])
+          menu.querySelector(`input[name="${name}"][value="${settings[name]}"]`).checked = true;
+        for (const id of ['showCycloids', 'showDrawing']) get(id).checked = settings[id];
+        get('drawing').value = onCanvas;
+        get('zoom').setAttribute('aria-pressed', zoomed);
+      }
+      const apply = {
+        cycloids: () => Module._setCycloids(settings.cycloids),
+        trails: () => Module._setTrails(settings.trails),
+        tracing: () => Module._setInstant(settings.tracing === 'instant'),
+        drawing: () => Module._setDrawing(settings.drawing),
+        theme: applyTheme,
+        glow: () => Module._setGlow(settings.glow),
+        speed: () => Module._setSpeed(settings.speed),
+        showCycloids: () => Module._setShowCycloids(settings.showCycloids),
+        showDrawing: () => Module._setShowDrawing(settings.showDrawing),
+      };
+      function change(key, value) {
+        settings[key] = value;
+        if (key === 'drawing') onCanvas = value;
+        if (ready) apply[key]();
+        save();
+        show();
+      }
+
+      const limited = (id, value) => Math.min(get(id).max, Math.max(get(id).min, value));
+      for (const id of ['cycloids', 'trails', 'glow', 'speed'])
+        get(id).addEventListener('input', () => change(id, Number(get(id).value)));
+      for (const id of ['showCycloids', 'showDrawing'])
+        get(id).addEventListener('change', () => change(id, get(id).checked));
+      for (const name of ['tracing', 'theme'])
+        for (const input of menu.querySelectorAll(`input[name="${name}"]`))
+          input.addEventListener('change', () => change(name, input.value));
+      get('drawing').addEventListener('change', () => {
+        if (Number(get('drawing').value) >= 0) change('drawing', Number(get('drawing').value));
+      });
+      menu.addEventListener('submit', (event) => event.preventDefault());
+
+      // the drawing goes below the buttons, and above the menu when that is at the bottom
+      function applyMargins() {
+        const atBottom = !menu.hidden && matchMedia('(max-width: 560px)').matches;
+        if (ready) Module._setMargins(48, atBottom ? menu.offsetHeight + 8 : 0);
+      }
+      window.addEventListener('resize', applyMargins);
+
+      // ---- buttons
+      function toggleMenu(open = menu.hidden) {
+        menu.hidden = !open;
+        get('menu-button').setAttribute('aria-expanded', open);
+        applyMargins();
+      }
+      const toggleZoom = () => { if (ready) Module._setZoomed(!zoomed); };
+      const erase = () => { if (ready) Module._eraseDrawing(); };
+      const toggleFullscreen = () => (document.fullscreenElement
+        ? document.exitFullscreen() : document.documentElement.requestFullscreen()
+      ).catch(() => {}); // the browser may refuse
+      get('menu-button').addEventListener('click', () => toggleMenu());
+      get('zoom').addEventListener('click', toggleZoom);
+      get('erase').addEventListener('click', erase);
+      get('reset').addEventListener('click', () => {
+        for (const key in DEFAULTS) change(key, DEFAULTS[key]);
+        if (ready) Module._setZoomed(false);
+      });
+      if (document.fullscreenEnabled) get('fullscreen').addEventListener('click', toggleFullscreen);
+      else get('fullscreen').remove(); // iPhones do not have it
+      document.addEventListener('fullscreenchange', () =>
+        get('fullscreen')?.setAttribute('aria-pressed', !!document.fullscreenElement));
+
+      // ---- keys, the same as on the desktop
+      const KEYS = {
+        a: () => change('cycloids', limited('cycloids', settings.cycloids + 1)),
+        d: () => change('cycloids', limited('cycloids', settings.cycloids - 1)),
+        w: () => change('trails', limited('trails', settings.trails + 1)),
+        s: () => change('trails', limited('trails', settings.trails - 1)),
+        i: () => change('tracing', settings.tracing === 'live' ? 'instant' : 'live'),
+        n: () => change('drawing', (onCanvas < 0 ? 0 : onCanvas + 1) % 6),
+        l: () => change('theme', isLight() ? 'dark' : 'light'),
+        c: () => change('showCycloids', !settings.showCycloids),
+        o: () => change('showDrawing', !settings.showDrawing),
+        e: erase,
+        m: () => toggleMenu(),
+        ' ': toggleZoom,
+        escape: () => { if (!menu.hidden) { toggleMenu(false); get('menu-button').focus(); } },
+      };
+      for (const type of ['keydown', 'keypress', 'keyup'])
+        window.addEventListener(type, (event) => {
+          // keeps keys away from GLFW, which would take Tab for itself
+          event.stopImmediatePropagation();
+          if (type !== 'keydown' || event.ctrlKey || event.metaKey || event.altKey) return;
+          const onControl = event.target.closest?.('button, select, input, a');
+          const key = event.key.toLowerCase();
+          if (key === ' ' && onControl) return;           // presses the button
+          if (event.target.closest?.('select') && key !== 'escape') return; // types to choose
+          if (KEYS[key]) { KEYS[key](); event.preventDefault(); }
+        }, true);
+
+      // a line that leaves the canvas, or crosses the menu, still ends when let go
+      canvas.addEventListener('pointerdown', (event) => {
+        canvas.setPointerCapture(event.pointerId);
+        hint.classList.add('gone');
+      });
+
+      // in a frame on another page, the link has to open outside of the frame
+      if (window.parent !== window) {
+        get('about').href = location.href;
+        get('about').textContent = 'Open in its own tab';
+        get('about').target = '_blank';
+      }
+
+      function fail(text) { hint.classList.remove('gone'); hint.textContent = text; }
+
+      var Module = {
+        canvas,
+        print: () => {},
+        printErr: (text) => console.warn(text),
+        onAbort: () => fail('This could not start. It needs a browser with WebGL.'),
+        // called by the C code, after something was drawn or zoomed on the canvas
+        onAppChange: (drawing, isZoomed) => {
+          onCanvas = drawing;
+          zoomed = isZoomed;
+          show();
+          if (drawing === -2) fail('Draw something');
+          else if (hint.textContent !== HINT) hint.classList.add('gone');
+        },
+        onRuntimeInitialized: () => {
+          ready = true;
+          for (const key in apply) apply[key]();
+          applyMargins();
+          hint.textContent = HINT;
+          setTimeout(() => hint.classList.add('gone'), 7000);
+          // nothing to draw while scrolled out of sight
+          new IntersectionObserver(([entry]) => Module._setPaused(!entry.isIntersecting)).observe(canvas);
+        },
+      };
+      applyTheme();
+      show();
     </script>
-    </head>
-    <body>
-        <canvas class=emscripten id=canvas oncontextmenu=event.preventDefault() tabindex=-1></canvas>
-        <p id="output" />
-        <script>
-            var Module = {
-                print: (function() {
-                    var element = document.getElementById('output');
-                    if (element) element.value = ''; // clear browser cache
-                    return function(text) {
-                        if (arguments.length > 1) text = Array.prototype.slice.call(arguments).join(' ');
-                        console.log(text);
-                        if (element) {
-                          element.value += text + "\n";
-                          element.scrollTop = element.scrollHeight; // focus on bottom
-                        }
-                    };
-                })(),
-                canvas: (function() {
-                    var canvas = document.getElementById('canvas');
-                    return canvas;
-                })()
-            };
-        </script>
-        {{{ SCRIPT }}}
-    </body>
+    {{{ SCRIPT }}}
+  </body>
 </html>
