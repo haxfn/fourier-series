@@ -337,6 +337,9 @@
         hint.classList.add('gone');
       });
 
+      // GitHub Pages has only the app, everywhere else the page about it is next to it
+      if (!location.hostname.endsWith('.github.io')) get('about').href = '/projects/fourier-series/';
+
       // in a frame on another page, the link has to open outside of the frame
       if (window.parent !== window) {
         get('about').href = location.href;
