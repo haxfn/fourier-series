@@ -38,6 +38,7 @@ add_executable(
   src/readPoints.c
   src/sketch.c
   src/trails.c
+  src/ink.c
   src/view.c
 )
 #set(raylib_VERBOSE 1)

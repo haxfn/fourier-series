@@ -34,11 +34,13 @@ static Shader lineShader;
 
 static struct {
   Vector2 points[MAX_LINE_POINTS];
+  unsigned char alphas[MAX_LINE_POINTS];
   int count;
 
   bool closed;
   float width;
   Color color;
+  unsigned char alpha; // of the next points
 } line;
 
 void loadLines() { lineShader = LoadShaderFromMemory(0, LINE_SHADER); }
@@ -71,6 +73,11 @@ void beginLine(bool closed, float width, Color color) {
   line.closed = closed;
   line.width = width;
   line.color = color;
+  line.alpha = color.a;
+}
+
+void setLineOpacity(float opacity) {
+  line.alpha = (unsigned char)(opacity * (float)line.color.a + 0.5f);
 }
 
 // a straight line from `start` to `end` passes by `middle` close enough
@@ -95,8 +102,11 @@ void addLinePoint(Vector2 point) {
   if (line.count >= 2 && isSkippable(line.points[line.count - 2],
                                      line.points[line.count - 1], point))
     line.count -= 1;
-  if (line.count < MAX_LINE_POINTS)
-    line.points[line.count++] = point;
+  if (line.count < MAX_LINE_POINTS) {
+    line.points[line.count] = point;
+    line.alphas[line.count] = line.alpha;
+    line.count += 1;
+  }
 }
 
 // sideways direction at a point, longer at corners so that the width stays same
@@ -154,11 +164,13 @@ void endLine() {
       rlCheckRenderBatchLimit(4);
       rlSetTexture(rlGetTextureIdDefault());
       rlBegin(RL_QUADS);
-      rlColor4ub(line.color.r, line.color.g, line.color.b, line.color.a);
+      Color color = line.color;
+      rlColor4ub(color.r, color.g, color.b, line.alphas[i]);
       rlTexCoord2f(reach, half_width);
       rlVertex2f(start.x + s.x, start.y + s.y);
       rlTexCoord2f(-reach, half_width);
       rlVertex2f(start.x - s.x, start.y - s.y);
+      rlColor4ub(color.r, color.g, color.b, line.alphas[(i + 1) % count]);
       rlTexCoord2f(-reach, half_width);
       rlVertex2f(end.x - e.x, end.y - e.y);
       rlTexCoord2f(reach, half_width);

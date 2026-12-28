@@ -7,6 +7,7 @@
 #include "include/constants.h"
 #include "include/cycloid.h"
 #include "include/fourier.h"
+#include "include/ink.h"
 #include "include/lines.h"
 #include "include/readPoints.h"
 #include "include/sketch.h"
@@ -77,6 +78,7 @@ static struct {
 static struct {
   struct Cycloid cycloid;
   struct Trails trails;
+  struct Ink ink; // the trails as drawn so far, when tracing live
   struct Bloom bloom;
   struct View view;
 
@@ -90,7 +92,6 @@ static struct {
   // taken up by buttons and menus, in pixels of the page
   float topMargin, bottomMargin;
 
-  double traced;      // how much of the trail is there, from 0 to 1
   bool trailsChanged; // the trails have to be found again
   bool bloomChanged;  // the trails are fine, but have to be drawn again
 } app = {.drawing = NO_DRAWING,
@@ -126,12 +127,12 @@ FROM_PAGE void setCycloids(int count) {
 
 FROM_PAGE void setTrails(int count) {
   settings.trails = clampInt(count, 1, MAX_TRAILS);
-  app.trailsChanged = true;
+  app.bloomChanged = true;
 }
 
 FROM_PAGE void setInstant(bool instant) {
   if (settings.instant && !instant)
-    app.traced = 0; // start over, from where the cycloids are
+    clearInk(&app.ink, app.cycloid.time); // start over, from where it is
   settings.instant = instant;
   app.bloomChanged = true;
 }
@@ -215,7 +216,7 @@ static void startDrawing(int drawing) {
   app.drawing = drawing;
   updateFourier(&app.cycloid, &app.sketch);
   app.cycloid.time = 0;
-  app.traced = 0;
+  clearInk(&app.ink, 0);
   resetTrails(&app.trails);
   app.trailsChanged = true;
   tellPage(app.drawing, app.view.zoomed);
@@ -319,19 +320,23 @@ static void update() {
 
   // while drawing, everything else waits
   if (!app.sketching && app.drawing != NO_DRAWING) {
-    double step = delta_time * settings.speed /
-                  (NORMAL_TIME_PERIOD * viewSlowdown(&app.view));
+    double speed =
+        settings.speed / (NORMAL_TIME_PERIOD * viewSlowdown(&app.view));
     app.cycloid.numCycles = settings.cycloids;
-    updateCycloid(&app.cycloid, step);
-    if (app.traced < 1.0 && !settings.instant)
-      app.bloomChanged = true;
-    app.traced = fmin(1.0, app.traced + step);
-  }
+    updateCycloid(&app.cycloid, delta_time * speed);
 
-  if (app.trailsChanged && app.drawing != NO_DRAWING) {
-    updateTrails(&app.trails, &app.cycloid, settings.trails);
-    app.trailsChanged = false;
-    app.bloomChanged = true;
+    if (app.trailsChanged) {
+      updateTrails(&app.trails, &app.cycloid, MAX_TRAILS);
+      app.trailsChanged = false;
+      app.bloomChanged = true;
+    }
+
+    if (!settings.instant) {
+      if (!isInkDone(&app.ink, &app.trails))
+        app.bloomChanged = true;
+      updateInk(&app.ink, &app.trails, &app.cycloid,
+                FADE_SECONDS * speed * TRAIL_POINTS, delta_time);
+    }
   }
 
   float zoom_before = app.view.zoom;
@@ -368,8 +373,11 @@ static void draw() {
   if (tracing && app.bloomChanged) {
     beginBloom(&app.bloom, ratio);
     beginLineMode();
-    drawTrails(&app.trails, &app.cycloid, settings.instant ? 1.0 : app.traced,
-               app.view.camera, 2.4f * ratio);
+    if (settings.instant)
+      drawTrails(&app.trails, settings.trails, app.view.camera, 2.4f * ratio);
+    else
+      drawInk(&app.ink, &app.trails, &app.cycloid, settings.trails,
+              app.view.camera, 2.4f * ratio);
     endLineMode();
     endBloom(&app.bloom);
     app.bloomChanged = false;
@@ -419,6 +427,7 @@ int main(void) {
   loadLines();
   app.cycloid = createCycloid(settings.cycloids, (Vector2){0, 0});
   app.trails = createTrails();
+  app.ink = createInk();
   app.bloom = createBloom();
   app.sketch = createSketch();
   app.draft = createSketch();
@@ -436,6 +445,7 @@ int main(void) {
   freeSketch(&app.draft);
   freeSketch(&app.sketch);
   freeBloom(&app.bloom);
+  freeInk(&app.ink);
   freeTrails(&app.trails);
   freeCycloid(&app.cycloid);
   unloadLines();

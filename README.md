@@ -20,7 +20,7 @@ Press and drag to draw. On the web everything is also in the menu, and the setti
 |---|---|
 | `A` / `D` | More / fewer cycloids (1 to 500) |
 | `W` / `S` | More / fewer trails, of the last cycloid, the 2nd last, ... (1 to 15) |
-| `I` | Tracing: live, as the cycloids move, or instant, the whole of it at once |
+| `I` | Tracing: live, as the cycloids move, or instant, the whole of it at once. Live, the old trails stay after a change, until the cycloids come around again |
 | `SPACE` | Zoom in on the last cycloid, and out |
 | `N` | Next drawing |
 | `E` | Erase |
@@ -60,6 +60,7 @@ python3 -m http.server --directory build-web/site
 | `src/fourier.c` | Analysis: from a drawing to the size and starting angle of each cycloid |
 | `src/cycloid.c` | The rotating circles |
 | `src/trails.c` | Synthesis: the paths of the last few cycloids |
+| `src/ink.c` | What the cycloids have drawn so far, and how the old trails fade |
 | `src/view.c` | The camera, and zooming in on the last cycloid |
 | `src/bloom.c`, `src/lines.c` | The glow, and smooth lines |
 | `main.c` | Input, settings, and drawing it all |

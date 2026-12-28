@@ -21,6 +21,9 @@ void beginLine(bool closed, float width, Color color);
 
 void addLinePoint(Vector2 point);
 
+// for the points added after it, from 0 to 1. Lines begin with 1
+void setLineOpacity(float opacity);
+
 void endLine();
 
 void drawCircleLine(Vector2 center, float radius, float width, Color color);

@@ -31,6 +31,9 @@
 // frequency (MAX_CYCLOIDS / 2)
 #define TRAIL_POINTS 8192
 
+// Seconds for an old trail to fade, once the cycloids draw a new one there
+#define FADE_SECONDS 0.5
+
 // Seconds for the first cycloid to go around once
 #define NORMAL_TIME_PERIOD 30.0
 // Zoomed in, everything is this many times slower
