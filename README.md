@@ -1,21 +1,32 @@
 # fourier-series
 
-<img width="1469" alt="fourier" src="https://github.com/gyanantaran/fourier-series/assets/95016059/b495bf30-01a0-4fec-a257-942830ec513d">
+Draw anything, and watch a chain of rotating circles draw it back.
 
-<img width="1469" alt="zoomed-fourier" src="https://github.com/gyanantaran/fourier-series/assets/95016059/1f9a1961-4517-4607-b35d-7d241ea2ba20">
+**[Try it in the browser](https://haxfn.pages.dev/fourier-series/)**, or read [how it works](https://haxfn.pages.dev/projects/fourier-series/).
 
-
-## Contributing
-
-Contributions are welcome! Feel free to open a pull request or submit an issue if you find any bugs or have any suggestions for new features.
-
+[![Glowing trails of a portrait of Fourier, half drawn by a chain of circles](web/preview.png)](https://haxfn.pages.dev/fourier-series/)
 
 ## Introduction
 
-Fourier Series is a fascinating mathematical concept that can be used to break down signals into their component harmonics, in a variety of complex situations -- in our case 2D drawings. By simulating these systems, we can gain a better understanding of how the calculation for fourier-series works and how order (drawings) emerge from clockwork chaos (precise cycloids).
+Fourier series is a fascinating mathematical concept that can be used to break down signals into their component harmonics, in a variety of complex situations -- in our case 2D drawings. By simulating these systems, we can gain a better understanding of how the calculation for fourier series works, and how order (drawings) emerges from clockwork chaos (precise cycloids).
 
-This project is a simulation of fourier-series approximation of arbritrary 2D drawings, with cycloids that combined with each other, trace out the approximation to a given drawing. In this simulation, one can start off with a low number of harmonics and a simple drawn images (svgs) that are nice and easy to approximate (infinity sign, twitter logo). Then one after the other one may start adding more harmonics and see the approximations get better drawn, reactively. At the end we find that even with an extremely small number of harmonics (50 for example), the approximation are good enough and that the motion of the tip of cycloids (the very last cycloid) is seeming chaotic but exactly, scriplty organised.
+This project is a simulation of the fourier series approximation of arbitrary 2D drawings, with cycloids that, combined with each other, trace out the approximation to a given drawing. One can start off with a low number of harmonics and a simple drawing that is nice and easy to approximate (infinity sign, twitter logo). Then one may add more harmonics, and see the approximation get better, reactively. At the end we find that even with a small number of harmonics (50 for example), the approximation is good enough, and that the motion of the tip of the cycloids (the very last cycloid) is seemingly chaotic, but exactly organised.
 
+## Controls
+
+Press and drag to draw. On the web everything is also in the menu, and the settings are remembered.
+
+| Key | What it does |
+|---|---|
+| `A` / `D` | More / fewer cycloids (1 to 500) |
+| `W` / `S` | More / fewer trails, of the last cycloid, the 2nd last, ... (1 to 15) |
+| `I` | Tracing: live, as the cycloids move, or instant, the whole of it at once |
+| `SPACE` | Zoom in on the last cycloid, and out |
+| `N` | Next drawing |
+| `E` | Erase |
+| `L` | Light or dark |
+| `C` / `O` | Show or hide the cycloids / the original drawing |
+| `M` | Menu (web) |
 
 ## Some example demos
 
@@ -25,28 +36,41 @@ https://github.com/gyanantaran/fourier-series/assets/95016059/68d1814a-8531-4eca
 
 https://github.com/gyanantaran/fourier-series/assets/95016059/6f9a225e-e1a2-41cf-9b52-4291721348ef
 
+## Building
 
-
-## Instruction to build the project
-
-Here are the instructions to build and run the project:
-
-Note: this project uses `cmake`, make sure that is installed, the minimum version for `cmake` is specified inside the CMakeLists.txt
+Needs `cmake` (3.11 or newer) and a C compiler. raylib is downloaded if it is not installed.
 
 ```bash
-cd fourier-series
-cmake -DCMAKE_BUILD_TYPE=Release -S . -B ./build/
-cd ./build/
-make
-cd ..
-./build/fourier_series
+cmake -DCMAKE_BUILD_TYPE=Release -S . -B build
+cmake --build build
+./build/fourier_series   # from this folder, it reads assets/
 ```
 
+For the web, with [emscripten](https://emscripten.org/docs/getting_started/downloads.html) activated:
 
+```bash
+./web/build.sh
+python3 -m http.server --directory build-web/site
+```
+
+`./test/run.sh` checks the maths (needs `node`, and the web build). The other files in `test/` are from earlier stages of the project.
+
+| File | What is in it |
+|---|---|
+| `src/fourier.c` | Analysis: from a drawing to the size and starting angle of each cycloid |
+| `src/cycloid.c` | The rotating circles |
+| `src/trails.c` | Synthesis: the paths of the last few cycloids |
+| `src/view.c` | The camera, and zooming in on the last cycloid |
+| `src/bloom.c`, `src/lines.c` | The glow, and smooth lines |
+| `main.c` | Input, settings, and drawing it all |
 
 ## Logs and Bugs
 
-The following registers the interesting bugs and milestones I came over the way.
+The following registers the interesting bugs and milestones I came across on the way.
+
+### the zoom ran away from the pen, until December 2026
+
+The camera chased the tip of the last cycloid, always a few frames late. At 25x zoom even a few frames are hundreds of pixels, so the tip left the screen while zooming in, and never got to the middle. Now the camera is placed from where the tip is, and only the zoom is smoothed.
 
 ### sampling bug - sample are very unevenly distributed in commit `#607989e`
 
@@ -89,3 +113,7 @@ This project is licensed under the Creative Commons License. <!-- See the `LICEN
 <img width="1469" alt="zoomed-fourier" src="https://github.com/gyanantaran/fourier-series/assets/95016059/1f9a1961-4517-4607-b35d-7d241ea2ba20">
 
 <img width="1469" alt="fourier" src="https://github.com/gyanantaran/fourier-series/assets/95016059/b495bf30-01a0-4fec-a257-942830ec513d">
+
+## Contributing
+
+Contributions are welcome! Feel free to open a pull request, or submit an issue if you find any bugs or have any suggestions for new features.
